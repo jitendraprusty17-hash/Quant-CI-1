@@ -15,6 +15,14 @@ Owner access is stored in ignored `.quantci/local-access.json`. To connect the r
 
 ## Repeatable checks
 
+### Trusted checkout cache
+
+Run `.venv/Scripts/python.exe -m pytest backend/tests/test_trusted_checkout.py backend/tests/test_cache_identity.py backend/tests/test_dynamic_uncertainty.py backend/tests/test_persistent_evidence.py -q` to check authenticated reuse and fallback. Use `integrations.quantci_ci.trusted_checkout` only from a trusted analyzer with the cache and signing key outside the target checkout. The standard CI client does not need a signing key.
+
+The dynamic cache binds records to the local repository root, Python runtime, analyzer fingerprint, path, blob and mode. Its 1,500-byte record cap keeps 4,096 normal records within the shared 8 MB file limit. Larger findings are analyzed without persistence. A null save status means there were no new records to write. A failed write leaves the analysis usable.
+
+An empty `.guard` file is normal. Windows byte-range locks and POSIX advisory locks release when the writer closes or exits. Avoid mixing writer versions. A legacy `.lock` marker blocks writes. If one persists after all older writers have stopped, use a fresh cache directory. Cache files are local to this checkout.
+
 To verify the CI checkout veto, run `.venv/Scripts/python.exe -m pytest backend/tests/test_transitive_impact.py backend/tests/test_ci_client.py`. The PostgreSQL scope below also exercises a selective API recommendation followed by full pytest execution and shadow ingestion. See [CI setup](CONTINUOUS_INTELLIGENCE_DELIVERY.md#github-actions-setup) for commit-range inputs and evidence.
 
 Use `.venv/Scripts/python.exe -m scripts.validate_local --scope frontend` for frontend lint, formatting, tests, and build.

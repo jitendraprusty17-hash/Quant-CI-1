@@ -425,6 +425,8 @@ backend/app/intelligence/core_discovery.py
 
 ## Incremental Intelligence and Caching
 
+Trusted checkout analysis can reuse authenticated dynamic dependency findings across immutable snapshots. The cache reports hits, misses, rejected records and write status separately from impact evidence. Dynamic uncertainty still requires full validation. See the [engineering harness](docs/ENGINEERING_HARNESS.md#trusted-checkout-cache).
+
 Repeatedly analyzing every source file can introduce significant computational overhead.
 
 QuantCI implements bounded, repository-scoped evidence caches to reuse analysis results when immutable source identities remain unchanged.

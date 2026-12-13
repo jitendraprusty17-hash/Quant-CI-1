@@ -58,6 +58,13 @@ def analyze_checkout(
     )
     impact = assess_transitive_core_impact(*snapshots)
     static = classify_static_nonimpact(*snapshots, impact)
+    if (
+        static.state == "static_nonimpact_candidate"
+        and not prefetch_blobs
+        and dynamic_cache is not None
+        and not dynamic_cache.restored
+    ):
+        blobs.prefetch_commits(base_sha, head_sha)
     dynamic = refine_dynamic_nonimpact(
         root, static, blob_store=blobs, cache=dynamic_cache
     )

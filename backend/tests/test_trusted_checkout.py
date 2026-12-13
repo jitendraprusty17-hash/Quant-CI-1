@@ -110,7 +110,18 @@ def test_dynamic_cache_preserves_uncertainty_and_recovers(repository, monkeypatc
         assert warm["cache"]["dynamic"]["misses"] == 0
     cache_path = cache_location(root, directory) / "dynamic.cache"
     cache_path.write_bytes(b"invalid signature")
+    from backend.app.intelligence.git_blob_store import GitBlobStore
+
+    prefetch = GitBlobStore.prefetch_commits
+    batches = []
+
+    def record_prefetch(store, before, after):
+        batches.append((before, after))
+        return prefetch(store, before, after)
+
+    monkeypatch.setattr(GitBlobStore, "prefetch_commits", record_prefetch)
     rebuilt = run_lazy(checkout)
+    assert batches == [(base, head)]
     assert rebuilt["report"] == expected
     assert rebuilt["cache"]["dynamic"]["misses"] == 5
 
@@ -122,6 +133,31 @@ def test_warm_cache_report_parity(repository):
     assert warm["report"] == cold["report"]
     assert warm["cache"]["core"]["persistent_hits"] > 0
     assert warm["cache"]["dependency"]["persistent_hits"] > 0
+
+
+def test_dynamic_cache_budget_identity_and_invalid_record(repository, monkeypatch):
+    from backend.app.intelligence import dynamic_uncertainty as dynamic
+    from backend.app.intelligence.persistent_dynamic_cache import PersistentDynamicCache
+
+    root, base, _, directory = repository
+    path = directory / "dynamic.cache"
+    cache = PersistentDynamicCache(root, path, SECRET)
+    expected = dynamic.scan_dynamic_snapshot(root, base, cache=cache)
+    assert cache.flush()["saved"]
+    assert not PersistentDynamicCache(root, path, b"x" * 32).restored
+    assert not PersistentDynamicCache(directory, path, SECRET).restored
+    with pytest.raises(ValueError, match="repository mismatch"):
+        dynamic.scan_dynamic_snapshot(directory, base, cache=cache)
+    entries = cache.store.load()
+    entries[next(iter(entries))] = {"size": True, "findings": []}
+    cache.store.save(entries)
+    restored = PersistentDynamicCache(root, path, SECRET)
+    assert dynamic.scan_dynamic_snapshot(root, base, cache=restored) == expected
+    assert restored.invalid_entries == 1
+    monkeypatch.setattr(dynamic, "MAX_DYNAMIC_BYTES", 1)
+    limited = dynamic.scan_dynamic_snapshot(root, base, cache=restored)
+    assert not limited.complete
+    assert limited == dynamic.scan_dynamic_snapshot(root, base)
 
 
 def test_cache_does_not_change_safety_state(repository):
