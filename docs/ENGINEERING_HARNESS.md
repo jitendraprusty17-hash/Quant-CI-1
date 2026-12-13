@@ -17,6 +17,10 @@ Owner access is stored in ignored `.quantci/local-access.json`. To connect the r
 
 ### Trusted checkout cache
 
+The CI artifact `.quantci/code_findings.json` stores measurements under `shadow_analysis`, separate from `transitive_core_impact`. The elapsed time covers worker startup, commit analysis and evidence validation. A missing commit range produces null timing. An unsuccessful attempt can have a duration but no cache counters. The GitHub summary omits unavailable measurements. Blob, core and dependency hit and miss counts measure reuse within this worker only.
+
+Trusted checkout returns its own `elapsed_seconds` alongside `report` and `cache`, including cache setup and writes. Compare the same commit pair with an empty cache and a second invocation using the same cache directory and key. Compare only the deterministic `report` for equality. Neither measurement establishes test runtime savings or authorizes skipping tests.
+
 Run `.venv/Scripts/python.exe -m pytest backend/tests/test_trusted_checkout.py backend/tests/test_cache_identity.py backend/tests/test_dynamic_uncertainty.py backend/tests/test_persistent_evidence.py -q` to check authenticated reuse and fallback. Use `integrations.quantci_ci.trusted_checkout` only from a trusted analyzer with the cache and signing key outside the target checkout. The standard CI client does not need a signing key.
 
 The dynamic cache binds records to the local repository root, Python runtime, analyzer fingerprint, path, blob and mode. Its 1,500-byte record cap keeps 4,096 normal records within the shared 8 MB file limit. Larger findings are analyzed without persistence. A null save status means there were no new records to write. A failed write leaves the analysis usable.
