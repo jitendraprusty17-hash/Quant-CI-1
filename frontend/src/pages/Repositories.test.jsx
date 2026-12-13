@@ -6,6 +6,83 @@ import Repositories from "./Repositories";
 
 afterEach(() => vi.unstubAllGlobals());
 
+function renderShadow(items) {
+  renderAccess(false, "/app/repositories?tab=Shadow", {
+    connected: true,
+    detail: {
+      repository: {
+        id: "repo",
+        name: "example",
+        status: "active",
+        mode: "shadow",
+      },
+      analytics: {
+        items,
+        linked_runs: items.length,
+        evaluated_runs: items.filter((item) => item.evaluable).length,
+      },
+    },
+  });
+}
+
+test("Shadow separates missed failures from incomplete reports and passing runs", async () => {
+  const user = userEvent.setup();
+  const run = {
+    evaluable: true,
+    observed_failures: 2,
+    missed_failures: 0,
+    selected_count: 2,
+    candidate_count: 3,
+  };
+  renderShadow([
+    {
+      ...run,
+      run_id: "miss",
+      missed_failures: 1,
+      failure_recall: 0.5,
+      estimated_runtime_reduction: 0.25,
+    },
+    { ...run, run_id: "caught" },
+    { ...run, run_id: "pass", observed_failures: 0 },
+    {
+      ...run,
+      run_id: "partial",
+      evaluable: false,
+      limitation: "Missing tests",
+      missed_failures: 2,
+    },
+  ]);
+  expect(screen.getByText(/1 of 2 evaluated runs with failures/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Missed failures (1)" }));
+  expect(screen.getByText("Run miss")).toBeVisible();
+  expect(screen.getByText("50.0%")).toBeVisible();
+  expect(screen.queryByText("Run caught")).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: "Incomplete evidence (1)" }),
+  );
+  expect(screen.getByText("Missing tests")).toBeVisible();
+  expect(screen.queryByText("Run miss")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "All runs (4)" }));
+  expect(screen.getByText("Run pass")).toBeVisible();
+});
+
+test("Shadow avoids claiming perfect recall without observed failures", async () => {
+  const user = userEvent.setup();
+  renderShadow([
+    {
+      run_id: "clean",
+      evaluable: true,
+      observed_failures: 0,
+      missed_failures: 0,
+      selected_count: 1,
+      candidate_count: 1,
+    },
+  ]);
+  expect(screen.getByText(/Failure recall is unavailable/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Missed failures (0)" }));
+  expect(screen.getByRole("status")).toHaveTextContent("No matching runs");
+});
+
 test("settings save exact documentation approvals alongside mandatory tests", async () => {
   const change = vi.fn();
   renderAccess(false, "/app/repositories?tab=Settings", {

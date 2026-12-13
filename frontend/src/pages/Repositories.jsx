@@ -525,8 +525,17 @@ function Readiness({ detail, setTab }) {
 
 function Shadow({ detail, setTab }) {
   const { analytics } = detail;
+  const [filter, setFilter] = useState("All runs");
 
   const evaluated = analytics.items.filter((item) => item.evaluable);
+  const failing = evaluated.filter((item) => item.observed_failures > 0);
+  const missed = failing.filter((item) => item.missed_failures > 0);
+  const groups = {
+    "All runs": analytics.items,
+    "Missed failures": missed,
+    "Incomplete evidence": analytics.items.filter((item) => !item.evaluable),
+  };
+  const rows = groups[filter];
 
   const reductions = evaluated
     .map((item) => item.estimated_runtime_reduction)
@@ -612,35 +621,92 @@ function Shadow({ detail, setTab }) {
       </div>
 
       {analytics.items.length ? (
-        <div
-          className="repository-table"
-          tabIndex={0}
-          role="region"
-          aria-label="Shadow evaluations"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>Evidence time</th>
-                <th>Evaluable</th>
-                <th>Observed failures</th>
-                <th>Failure recall</th>
-                <th>Limitation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {analytics.items.map((item) => (
-                <tr key={item.run_id}>
-                  <td>{date(item.completed_at)}</td>
-                  <td>{item.evaluable ? "Yes" : "No"}</td>
-                  <td>{item.observed_failures ?? "Unavailable"}</td>
-                  <td>{percent(item.failure_recall)}</td>
-                  <td>{item.limitation || "Matched full-suite evidence"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <h3>Run review</h3>
+          <p>
+            {failing.length
+              ? `Recommendations would have missed at least one failure in ${missed.length} of ${failing.length} evaluated runs with failures.`
+              : "No evaluated runs contain failures yet. Failure recall is unavailable."}
+          </p>
+          <div
+            className="repository-toolbar"
+            role="group"
+            aria-label="Filter shadow runs"
+          >
+            {Object.entries(groups).map(([label, items]) => (
+              <button
+                key={label}
+                className={
+                  filter === label ? "button primary" : "button secondary"
+                }
+                aria-pressed={filter === label}
+                onClick={() => setFilter(label)}
+              >
+                {label} ({items.length})
+              </button>
+            ))}
+          </div>
+          {rows.length ? (
+            <div
+              className="repository-table"
+              tabIndex={0}
+              role="region"
+              aria-label="Shadow evaluations"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>Evidence time</th>
+                    <th>Selected / total</th>
+                    <th>Observed failures</th>
+                    <th>Missed failures</th>
+                    <th>Failure recall</th>
+                    <th>Estimated reduction</th>
+                    <th>Evidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((item) => (
+                    <tr key={item.run_id}>
+                      <td>
+                        {date(item.completed_at)}
+                        <small>Run {item.run_id}</small>
+                      </td>
+                      <td>
+                        {item.selected_count} / {item.candidate_count}
+                      </td>
+                      <td>
+                        {item.evaluable
+                          ? item.observed_failures
+                          : "Unavailable"}
+                      </td>
+                      <td>
+                        {item.evaluable ? item.missed_failures : "Unavailable"}
+                      </td>
+                      <td>
+                        {percent(item.evaluable ? item.failure_recall : null)}
+                      </td>
+                      <td>
+                        {percent(
+                          item.evaluable
+                            ? item.estimated_runtime_reduction
+                            : null,
+                        )}
+                      </td>
+                      <td>
+                        {item.evaluable
+                          ? "Matched full-suite evidence"
+                          : item.limitation || "Incomplete evidence"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p role="status">No matching runs in this evidence window.</p>
+          )}
+        </>
       ) : (
         <div className="repository-empty">
           <h3>Waiting for matched outcomes.</h3>
