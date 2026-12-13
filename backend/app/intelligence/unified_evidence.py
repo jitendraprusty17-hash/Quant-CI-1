@@ -482,8 +482,18 @@ def validate_unified_impact(report, base_sha, head_sha, policy=None):
     return unified
 
 
-def validate_worker_evidence(raw, base_sha, head_sha, policy=None):
+def validate_worker_evidence(raw, base_sha, head_sha, policy=None, *, cache_stats=None):
     report = decode_evidence(raw)
+
+    if cache_stats is not None:
+        exact_keys(report, ("report", "cache"))
+        cache = report["cache"]
+        exact_keys(cache, ("blobs", "core", "dependency"))
+        for counters in cache.values():
+            exact_keys(counters, ("hits", "misses"))
+            for value in counters.values():
+                require(type(value) is int and 0 <= value < 2**53, "invalid_cache_count")
+        report = report["report"]
 
     try:
         validate_unified_impact(report, base_sha, head_sha, policy)
@@ -492,4 +502,6 @@ def validate_worker_evidence(raw, base_sha, head_sha, policy=None):
     except ValueError, TypeError, KeyError, AttributeError, RecursionError, re.error:
         raise EvidenceValidationError("invalid_impact_evidence") from None
 
+    if cache_stats is not None:
+        cache_stats.update(cache)
     return report

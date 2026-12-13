@@ -1,6 +1,7 @@
 import argparse
 import json
 from pathlib import Path
+from time import perf_counter
 
 from backend.app.intelligence.persistent_core_cache import (
     PersistentCoreInventoryCache,
@@ -39,6 +40,7 @@ def analyze_cached_checkout(
 ):
     root = Path(root).resolve()
 
+    started = perf_counter()
     if not isinstance(secret, bytes) or len(secret) < 32:
         raise ValueError("Invalid trusted cache secret")
 
@@ -69,6 +71,7 @@ def analyze_cached_checkout(
                 "enabled": False,
                 "reason": "cache_initialization_failed",
             },
+            "elapsed_seconds": round(perf_counter() - started, 6),
         }
 
     use_lazy = lazy_blobs and bool(core.restored) and bool(dependency.restored)
@@ -101,6 +104,7 @@ def analyze_cached_checkout(
                 "saved": dependency_saved,
             },
         },
+        "elapsed_seconds": round(perf_counter() - started, 6),
     }
 
 

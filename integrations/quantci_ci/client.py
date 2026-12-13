@@ -6,6 +6,7 @@ import sys
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
+from time import perf_counter
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -118,8 +119,10 @@ def repository_documentation_policy(api, head_sha):
         return None
 
 
-def checkout_impact(base_sha, head_sha, policy=None):
+def checkout_impact(base_sha, head_sha, policy=None, *, cache_stats=None):
     reason = "missing_commit_range"
+    if cache_stats is not None:
+        cache_stats.clear()
 
     if base_sha and head_sha:
         try:
@@ -131,6 +134,7 @@ def checkout_impact(base_sha, head_sha, policy=None):
                     base_sha,
                     head_sha,
                     *(["--policy-stdin"] if policy is not None else []),
+                    *(["--cache-stats"] if cache_stats is not None else []),
                 ],
                 input=json.dumps(policy).encode() if policy is not None else None,
                 capture_output=True,
@@ -148,6 +152,7 @@ def checkout_impact(base_sha, head_sha, policy=None):
                 base_sha,
                 head_sha,
                 policy,
+                cache_stats=cache_stats,
             )
 
             impact["core_impact"] = (
@@ -182,7 +187,14 @@ def apply_code_safety_policy(args, api=None):
     try:
         report = scan_repository(Path.cwd())
         policy = repository_documentation_policy(api, args.commit)
-        impact = checkout_impact(args.base_commit, args.commit, policy)
+        stats = {}
+        started = perf_counter()
+        impact = checkout_impact(args.base_commit, args.commit, policy, cache_stats=stats)
+        report["shadow_analysis"] = {
+            "elapsed_seconds": round(perf_counter() - started, 6)
+            if args.base_commit and args.commit else None,
+            "cache": stats or None,
+        }
         report["transitive_core_impact"] = impact
         report["requires_full_suite"] = (
             report["requires_full_suite"] or impact["core_impact"] != "no"

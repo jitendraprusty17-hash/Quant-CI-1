@@ -31,6 +31,7 @@ def analyze_checkout(
     dependency_cache=None,
     dynamic_cache=None,
     prefetch_blobs=True,
+    cache_stats=None,
     documentation_policy: DocumentationPolicy | None = None,
 ):
     if (
@@ -75,6 +76,11 @@ def analyze_checkout(
     examples = {}
     for path in impact.evidence:
         examples.setdefault((path.snapshot, path.dependency_distance == 0), path)
+    if cache_stats is not None:
+        for name, cache in (("blobs", blobs), ("core", inventory), ("dependency", imports)):
+            stats = cache.statistics()
+            cache_stats[name] = {key: stats[key] for key in ("hits", "misses")}
+
     return {
         "base_sha": impact.base_sha,
         "head_sha": impact.head_sha,
@@ -128,7 +134,12 @@ def analyze_checkout(
 
 if __name__ == "__main__":
     policy = None
-    if sys.argv[3:] == ["--policy-stdin"]:
+    options = sys.argv[3:]
+    stats = None
+    if options[-1:] == ["--cache-stats"]:
+        options.pop()
+        stats = {}
+    if options == ["--policy-stdin"]:
         raw = sys.stdin.buffer.read(40_001)
         if len(raw) > 40_000:
             raise ValueError("Documentation policy exceeds size limit")
@@ -138,12 +149,9 @@ if __name__ == "__main__":
             data["github_repository_id"],
             frozenset(data["paths"]),
         )
-    elif len(sys.argv) != 3:
+    elif options or len(sys.argv) < 3:
         raise SystemExit("Expected base and head commit identities")
-    print(
-        json.dumps(
-            analyze_checkout(
-                Path.cwd(), sys.argv[1], sys.argv[2], documentation_policy=policy
-            )
-        )
+    report = analyze_checkout(
+        Path.cwd(), sys.argv[1], sys.argv[2], documentation_policy=policy, cache_stats=stats
     )
+    print(json.dumps(report if stats is None else {"report": report, "cache": stats}))
