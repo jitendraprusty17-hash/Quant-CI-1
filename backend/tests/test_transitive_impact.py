@@ -360,6 +360,14 @@ def test_live_client_vetoes_selective_proposal_for_transitive_change(
     report = json.loads((root / ".quantci/code_findings.json").read_text())
     assert report["requires_full_suite"] is True
     impact = report["transitive_core_impact"]
+    shadow = report["shadow_analysis"]
+    assert shadow["elapsed_seconds"] > 0
+    stats = {}
+    expected = analyze_checkout(root, base, head, cache_stats=stats)
+    assert shadow["cache"] == stats
+    assert stats["blobs"]["hits"] > 0
+    assert impact["unified_impact"] == expected["unified_impact"]
+    assert "shadow_analysis" not in impact
     assert impact["base_sha"] == base and impact["head_sha"] == head
     assert "transitive_core_candidate_match" in impact["reasons"]
     assert any(

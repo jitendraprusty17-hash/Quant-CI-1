@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_missing_base_keeps_core_impact_unknown():
-    impact = checkout_impact(None, "a" * 40)
+    stats = {"stale": 1}
+    impact = checkout_impact(None, "a" * 40, cache_stats=stats)
+    assert not stats
     assert impact["core_impact"] == "unknown"
     assert impact["reasons"] == ["missing_commit_range"]
 
@@ -53,7 +55,10 @@ def test_analysis_failure_preserves_full_fallback(monkeypatch, error, reason):
 
     monkeypatch.setenv("QUANTCI_API_TOKEN", "test-token")
     monkeypatch.setattr(subprocess, "run", fail)
-    impact = checkout_impact("a" * 40, "b" * 40)
+    stats = {}
+    impact = checkout_impact("a" * 40, "b" * 40, cache_stats=stats)
+    assert not stats
+    assert impact["full_suite_required"]
     assert impact["core_impact"] == "unknown"
     assert impact["reasons"] == [reason]
 

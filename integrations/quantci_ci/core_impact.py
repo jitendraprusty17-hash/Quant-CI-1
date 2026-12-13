@@ -77,7 +77,11 @@ def analyze_checkout(
     for path in impact.evidence:
         examples.setdefault((path.snapshot, path.dependency_distance == 0), path)
     if cache_stats is not None:
-        for name, cache in (("blobs", blobs), ("core", inventory), ("dependency", imports)):
+        for name, cache in (
+            ("blobs", blobs),
+            ("core", inventory),
+            ("dependency", imports),
+        ):
             stats = cache.statistics()
             cache_stats[name] = {key: stats[key] for key in ("hits", "misses")}
 
@@ -152,6 +156,10 @@ if __name__ == "__main__":
     elif options or len(sys.argv) < 3:
         raise SystemExit("Expected base and head commit identities")
     report = analyze_checkout(
-        Path.cwd(), sys.argv[1], sys.argv[2], documentation_policy=policy, cache_stats=stats
+        Path.cwd(),
+        sys.argv[1],
+        sys.argv[2],
+        documentation_policy=policy,
+        cache_stats=stats,
     )
     print(json.dumps(report if stats is None else {"report": report, "cache": stats}))

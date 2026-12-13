@@ -189,10 +189,13 @@ def apply_code_safety_policy(args, api=None):
         policy = repository_documentation_policy(api, args.commit)
         stats = {}
         started = perf_counter()
-        impact = checkout_impact(args.base_commit, args.commit, policy, cache_stats=stats)
+        impact = checkout_impact(
+            args.base_commit, args.commit, policy, cache_stats=stats
+        )
         report["shadow_analysis"] = {
             "elapsed_seconds": round(perf_counter() - started, 6)
-            if args.base_commit and args.commit else None,
+            if args.base_commit and args.commit
+            else None,
             "cache": stats or None,
         }
         report["transitive_core_impact"] = impact

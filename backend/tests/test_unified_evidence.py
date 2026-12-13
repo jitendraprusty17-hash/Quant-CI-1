@@ -347,6 +347,23 @@ def test_invalid_client_evidence_fails_closed(
     assert result["evidence_validation"] == "unverified"
 
 
+@pytest.mark.parametrize("value", [True, -1, 1.5, "1", 2**53, None])
+def test_invalid_cache_counts_fail_closed(monkeypatch, documentation_report, value):
+    cache = {name: {"hits": 1, "misses": 0} for name in ("blobs", "core", "dependency")}
+    cache["dependency"]["hits"] = value
+    raw = json.dumps({"report": documentation_report, "cache": cache})
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, raw),
+    )
+    stats = {}
+    impact = checkout_impact(BASE, HEAD, POLICY, cache_stats=stats)
+    assert not stats
+    assert impact["full_suite_required"]
+    assert impact["reasons"] == ["invalid_impact_evidence"]
+
+
 def test_timeout_fails_closed(monkeypatch):
     def fail(*args, **kwargs):
         raise subprocess.TimeoutExpired("analysis", 90)

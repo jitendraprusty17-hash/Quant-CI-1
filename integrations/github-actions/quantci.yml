@@ -106,6 +106,15 @@ jobs:
                   "| Low findings | $($report.severity_counts.LOW) |"
                   "| Scan complete | $($report.scan_complete) |"
                   "| Full suite required | $($report.requires_full_suite) |"
+                  if ($null -ne $report.shadow_analysis.elapsed_seconds) {
+                      "| Impact analysis (seconds) | $($report.shadow_analysis.elapsed_seconds) |"
+                  }
+                  if ($null -ne $report.shadow_analysis.cache) {
+                      foreach ($name in @("blobs", "core", "dependency")) {
+                          $counts = $report.shadow_analysis.cache.$name
+                          "| $name cache hits / misses | $($counts.hits) / $($counts.misses) |"
+                      }
+                  }
                   ""
               )
 
