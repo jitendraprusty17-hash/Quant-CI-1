@@ -3,12 +3,23 @@ import hmac
 import json
 import os
 import tempfile
-from contextlib import suppress
 from pathlib import Path
 
 FORMAT_VERSION = 1
 MAX_CACHE_BYTES = 8_000_000
 MAX_CACHE_ENTRIES = 4096
+
+
+def acquire_writer(stream):
+    if os.name == "nt":
+        import msvcrt
+
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class PersistentEvidenceStore:
@@ -141,31 +152,19 @@ class PersistentEvidenceStore:
                 exist_ok=True,
             )
 
-            with lock.open("xb"):
-                pass
-
-        except OSError:
-            return False
-
-        try:
-            previous = self.load()
-
-            merged = {
-                key: value for key, value in previous.items() if key not in entries
-            }
-
-            merged.update(entries)
-
-            bounded = dict(list(merged.items())[-MAX_CACHE_ENTRIES:])
-
-            self.save(bounded)
+            with self.path.with_name(f"{self.path.name}.guard").open("a+b") as guard:
+                acquire_writer(guard)
+                if lock.exists():
+                    return False
+                previous = self.load()
+                merged = {
+                    key: value for key, value in previous.items() if key not in entries
+                }
+                merged.update(entries)
+                self.save(dict(list(merged.items())[-MAX_CACHE_ENTRIES:]))
 
         except OSError, ValueError:
             return False
-
-        finally:
-            with suppress(OSError):
-                lock.unlink(missing_ok=True)
 
         return True
 

@@ -129,6 +129,18 @@ def test_successful_merge_removes_lock(tmp_path):
     assert not lock.exists()
 
 
+def test_writer_guard_releases_on_close_and_can_be_reused(tmp_path):
+    from backend.app.intelligence.persistent_evidence import acquire_writer
+
+    store = create_store(tmp_path)
+    guard = store.path.with_name(f"{store.path.name}.guard")
+    with guard.open("a+b") as stream:
+        acquire_writer(stream)
+        assert not store.merge_save({"blocked": {}})
+    assert store.merge_save({"saved": {}})
+    assert store.load() == {"saved": {}}
+
+
 def test_merge_entry_limit(tmp_path, monkeypatch):
     store = create_store(tmp_path)
 

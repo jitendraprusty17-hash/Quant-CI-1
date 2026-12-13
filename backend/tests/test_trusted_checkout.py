@@ -82,6 +82,39 @@ def test_cold_cache_report_parity(repository):
     assert result["cache"]["dependency"]["saved"]
 
 
+def test_dynamic_cache_preserves_uncertainty_and_recovers(repository, monkeypatch):
+    from backend.app.intelligence import dynamic_uncertainty
+
+    root, _, _, directory = repository
+    source = root / "formatter.py"
+    source.write_text("def render(x): return str(x)\n")
+    (root / "plugin.py").write_text("import importlib as loader\n")
+    base = commit(root, "Add formatter and plugin")
+    source.write_text("def render(x): return repr(x)\n")
+    head = commit(root, "Change isolated function")
+    checkout = root, base, head, directory
+    expected = analyze_checkout(root, base, head)
+    assert expected["unified_impact"]["state"] == "unknown"
+    cold = run_cached(checkout)
+    assert cold["report"] == expected
+    assert cold["cache"]["dynamic"]["saved"]
+    with monkeypatch.context() as patch:
+
+        def unexpected(*args):
+            raise AssertionError("Warm scan parsed source")
+
+        patch.setattr(dynamic_uncertainty, "inspect_dynamic_source", unexpected)
+        warm = run_lazy(checkout)
+        assert warm["report"] == expected
+        assert warm["cache"]["dynamic"]["hits"] == 8
+        assert warm["cache"]["dynamic"]["misses"] == 0
+    cache_path = cache_location(root, directory) / "dynamic.cache"
+    cache_path.write_bytes(b"invalid signature")
+    rebuilt = run_lazy(checkout)
+    assert rebuilt["report"] == expected
+    assert rebuilt["cache"]["dynamic"]["misses"] == 5
+
+
 def test_warm_cache_report_parity(repository):
     cold = run_cached(repository)
     warm = run_cached(repository)

@@ -29,6 +29,7 @@ def analyze_checkout(
     *,
     core_cache=None,
     dependency_cache=None,
+    dynamic_cache=None,
     prefetch_blobs=True,
     documentation_policy: DocumentationPolicy | None = None,
 ):
@@ -57,7 +58,9 @@ def analyze_checkout(
     )
     impact = assess_transitive_core_impact(*snapshots)
     static = classify_static_nonimpact(*snapshots, impact)
-    dynamic = refine_dynamic_nonimpact(root, static, blob_store=blobs)
+    dynamic = refine_dynamic_nonimpact(
+        root, static, blob_store=blobs, cache=dynamic_cache
+    )
     documentation = assess_documentation(root, semantics, documentation_policy)
     state = dynamic.state
     if state == "unknown" and documentation.state == "documentation_only_candidate":

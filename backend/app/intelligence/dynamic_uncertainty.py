@@ -170,8 +170,10 @@ def inspect_dynamic_source(path, source):
     return tuple(sorted(findings))
 
 
-def scan_dynamic_snapshot(root, commit_sha, *, blob_store=None):
+def scan_dynamic_snapshot(root, commit_sha, *, blob_store=None, cache=None):
     root = Path(root).resolve()
+    if cache is not None and cache.root != root:
+        raise CommitDiffError("Dynamic cache repository mismatch")
     sha = verify_commit(root, commit_sha)
 
     raw = run_git(
@@ -219,21 +221,21 @@ def scan_dynamic_snapshot(root, commit_sha, *, blob_store=None):
             continue
 
         try:
-            source = read_blob(
-                root,
-                blob,
-                mode,
-                remaining,
-                blob_store=blob_store,
-            )
-
-            if source is None:
-                unresolved.add(f"{path}:missing_source")
-                continue
-
-            remaining -= len(source)
-
-            detected = inspect_dynamic_source(path, source)
+            cached = cache.lookup(path, blob, mode) if cache is not None else None
+            if cached is None:
+                source = read_blob(root, blob, mode, remaining, blob_store=blob_store)
+                if source is None:
+                    unresolved.add(f"{path}:missing_source")
+                    continue
+                remaining -= len(source)
+                detected = inspect_dynamic_source(path, source)
+                if cache is not None:
+                    cache.remember(path, blob, mode, len(source), detected)
+            else:
+                size, detected = cached
+                if size > remaining:
+                    raise CommitDiffError("Source acquisition limit exceeded")
+                remaining -= size
 
         except (
             ValueError,
@@ -281,7 +283,7 @@ def assess_dynamic_nonimpact(
     return refine_dynamic_nonimpact(root, assessment, blob_store=blob_store)
 
 
-def refine_dynamic_nonimpact(root, assessment, *, blob_store=None):
+def refine_dynamic_nonimpact(root, assessment, *, blob_store=None, cache=None):
     assessment = replace(
         assessment,
         analyzer_version=DYNAMIC_VERSION,
@@ -297,12 +299,14 @@ def refine_dynamic_nonimpact(root, assessment, *, blob_store=None):
             root,
             assessment.base_sha,
             blob_store=blob_store,
+            cache=cache,
         )
 
         head = scan_dynamic_snapshot(
             root,
             assessment.head_sha,
             blob_store=blob_store,
+            cache=cache,
         )
 
     except OSError, ValueError:

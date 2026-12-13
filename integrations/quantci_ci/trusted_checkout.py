@@ -8,6 +8,7 @@ from backend.app.intelligence.persistent_core_cache import (
 from backend.app.intelligence.persistent_dependency_cache import (
     PersistentDependencyGraphCache,
 )
+from backend.app.intelligence.persistent_dynamic_cache import PersistentDynamicCache
 from backend.app.intelligence.persistent_evidence import PersistentEvidenceStore
 from integrations.quantci_ci.core_impact import analyze_checkout
 
@@ -50,6 +51,7 @@ def analyze_cached_checkout(
             secret,
         )
 
+        dynamic = PersistentDynamicCache(root, directory / "dynamic.cache", secret)
         dependency = PersistentDependencyGraphCache(
             root,
             directory / "dependency.cache",
@@ -77,6 +79,7 @@ def analyze_cached_checkout(
         head_sha,
         core_cache=core,
         dependency_cache=dependency,
+        dynamic_cache=dynamic,
         prefetch_blobs=not use_lazy,
     )
 
@@ -87,6 +90,7 @@ def analyze_cached_checkout(
         "report": report,
         "cache": {
             "enabled": True,
+            "dynamic": dynamic.flush(),
             "blob_acquisition": "lazy" if use_lazy else "batched",
             "core": {
                 **core.statistics(),
