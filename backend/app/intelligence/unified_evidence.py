@@ -492,7 +492,9 @@ def validate_worker_evidence(raw, base_sha, head_sha, policy=None, *, cache_stat
         for counters in cache.values():
             exact_keys(counters, ("hits", "misses"))
             for value in counters.values():
-                require(type(value) is int and 0 <= value < 2**53, "invalid_cache_count")
+                require(
+                    type(value) is int and 0 <= value < 2**53, "invalid_cache_count"
+                )
         report = report["report"]
 
     try:
