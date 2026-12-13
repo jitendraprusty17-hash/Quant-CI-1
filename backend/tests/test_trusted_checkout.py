@@ -78,9 +78,6 @@ def test_cold_cache_report_parity(repository):
 
     assert result["report"] == expected
     assert result["elapsed_seconds"] > 0
-    warm = run_cached(repository)
-    assert warm["elapsed_seconds"] > 0
-    assert warm["report"] == result["report"]
     assert result["cache"]["enabled"]
     assert result["cache"]["core"]["saved"]
     assert result["cache"]["dependency"]["saved"]
@@ -135,6 +132,7 @@ def test_warm_cache_report_parity(repository):
     warm = run_cached(repository)
 
     assert warm["report"] == cold["report"]
+    assert warm["elapsed_seconds"] > 0
     assert warm["cache"]["core"]["persistent_hits"] > 0
     assert warm["cache"]["dependency"]["persistent_hits"] > 0
 
@@ -216,6 +214,7 @@ def test_cache_initialization_failure(repository, monkeypatch):
 
     assert actual["report"] == expected
     assert not actual["cache"]["enabled"]
+    assert actual["elapsed_seconds"] > 0
 
 
 def test_cache_write_failure_preserves_report(repository, monkeypatch):

@@ -366,7 +366,9 @@ def test_live_client_vetoes_selective_proposal_for_transitive_change(
     expected = analyze_checkout(root, base, head, cache_stats=stats)
     assert shadow["cache"] == stats
     assert stats["blobs"]["hits"] > 0
-    assert impact["unified_impact"] == expected["unified_impact"]
+    assert impact["unified_impact"] == json.loads(
+        json.dumps(expected["unified_impact"])
+    )
     assert "shadow_analysis" not in impact
     assert impact["base_sha"] == base and impact["head_sha"] == head
     assert "transitive_core_candidate_match" in impact["reasons"]

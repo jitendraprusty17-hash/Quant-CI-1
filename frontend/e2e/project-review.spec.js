@@ -35,7 +35,10 @@ test("explicit example optimization uses the API and clears when returning to ma
   await page
     .getByRole("button", { name: "Example inputs", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("synthetic risk scores");
+  const demoNotice = page
+    .getByRole("status")
+    .filter({ hasText: "Demo inputs" });
+  await expect(demoNotice).toContainText("synthetic risk scores");
   await page
     .getByRole("button", { name: "Run optimization", exact: true })
     .click();
@@ -46,6 +49,7 @@ test("explicit example optimization uses the API and clears when returning to ma
   await expect(sequence).toContainText("demo/test_profile");
   await expect(sequence).not.toContainText("demo/test_checkout");
   await page.getByRole("button", { name: "Manual tests", exact: true }).click();
+  await expect(demoNotice).toHaveCount(0);
   await expect(sequence).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Run optimization", exact: true }),
