@@ -16,6 +16,8 @@ function renderShadow(items) {
         status: "active",
         mode: "shadow",
       },
+      collections: { items: [] },
+      readiness: { selective_ready: false },
       analytics: {
         items,
         linked_runs: items.length,
