@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { FileSpreadsheet, Github, FileCode2 } from "lucide-react";
 import { requestJson } from "../lib/api";
 import ProjectReport from "../components/ProjectReport";
+import WorkflowImpact from "../components/WorkflowImpact";
 import { exampleSource } from "../lib/presentationExamples";
 import "./projects.css";
 
@@ -12,6 +13,7 @@ const template = `${columns}\n`;
 
 export default function Projects({ optimizer, review }) {
   const [url, setUrl] = useState("");
+  const [watchUrl, setWatchUrl] = useState("");
   const [file, setFile] = useState(null);
   const [source, setSource] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -50,6 +52,7 @@ export default function Projects({ optimizer, review }) {
 
   async function importGithub(event) {
     event.preventDefault();
+    setWatchUrl("");
     review.clear();
     await run(
       "github",
@@ -152,8 +155,8 @@ export default function Projects({ optimizer, review }) {
         <p className="eyebrow">PROJECT INTELLIGENCE / 01</p>
         <h1>Bring your own test context.</h1>
         <p>
-          From repository to a clear next step. Find source errors, review ML
-          risks, explore model applications, and build an ordered test plan.
+          Paste a public GitHub link to track changed files, linked pages and
+          the workflows that cover them.
         </p>
       </header>
       {error && (
@@ -170,10 +173,17 @@ export default function Projects({ optimizer, review }) {
           <Github size={26} aria-hidden="true" />
           <h2 id="github-heading">Inspect a repository</h2>
           <p>
-            Get an evidence-linked report from a public GitHub repository.
-            Source inspection runs without executing your code.
+            Inspect GitHub Actions and the latest default-branch changes without
+            running repository code.
           </p>
-          <form onSubmit={importGithub}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              review.clear();
+              setError("");
+              setWatchUrl(url.trim());
+            }}
+          >
             <label htmlFor="github-url">Public GitHub URL</label>
             <input
               id="github-url"
@@ -183,7 +193,20 @@ export default function Projects({ optimizer, review }) {
               placeholder="https://github.com/owner/repository"
               value={url}
               disabled={Boolean(busy)}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData("text").trim();
+                if (
+                  /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/i.test(pasted)
+                ) {
+                  event.preventDefault();
+                  setUrl(pasted);
+                  setError("");
+                  review.clear();
+                  setWatchUrl(pasted);
+                }
+              }}
               onChange={(event) => {
+                setWatchUrl("");
                 setUrl(event.target.value);
                 setError("");
               }}
@@ -193,14 +216,22 @@ export default function Projects({ optimizer, review }) {
               disabled={Boolean(busy)}
               type="submit"
             >
+              Inspect repository
+            </button>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={Boolean(busy) || !url.trim()}
+              onClick={importGithub}
+            >
               {busy === "github"
-                ? "Inspecting repository…"
-                : "Inspect repository"}
+                ? "Reviewing source…"
+                : "Review source separately"}
             </button>
           </form>
           <p className="fine-print">
-            Analysis can take up to three minutes. The temporary repository copy
-            expires after one hour.
+            Monitoring runs while this page is open. Installing the router
+            requires repository access.
           </p>
         </section>
         <section
@@ -262,6 +293,7 @@ export default function Projects({ optimizer, review }) {
           </p>
         </section>
       </div>
+      {watchUrl && <WorkflowImpact key={watchUrl} url={watchUrl} />}
       {busy && (
         <p className="review-progress" role="status">
           {busy === "budget"

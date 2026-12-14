@@ -106,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.state.settings = configuration
     app.state.upload_lock = asyncio.Lock()
+    app.state.workflow_scan_lock = asyncio.Lock()
     app.state.review_lock = asyncio.Lock()
     app.state.upload_store = UploadStore()
 

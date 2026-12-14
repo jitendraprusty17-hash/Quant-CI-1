@@ -1,0 +1,101 @@
+.workflow-impact {
+  margin-block: 1.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workflow-impact header,
+.workflow-impact header > div:last-child,
+.workflow-stats,
+.workflow-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: space-between;
+  align-items: center;
+}
+.workflow-impact header h2 {
+  margin: 0.35rem 0;
+}
+.workflow-impact .eyebrow {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.workflow-impact small,
+.workflow-impact p {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.workflow-impact small {
+  display: block;
+  margin-top: 0.3rem;
+}
+.workflow-impact h3 {
+  margin: 1.55rem 0 0.6rem;
+}
+.workflow-stats {
+  margin: 1.3rem 0 0.75rem;
+  justify-content: flex-start;
+}
+.workflow-stats strong,
+.workflow-notice {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.workflow-notice {
+  border-left: 3px solid var(--accent);
+  line-height: 1.6;
+}
+.workflow-impact summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 600;
+}
+.workflow-list {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  max-height: 25rem;
+  overflow: auto;
+}
+.workflow-list li,
+.workflow-list label {
+  padding: 0.8rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.workflow-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.workflow-list b {
+  margin-right: 0.5rem;
+  text-transform: capitalize;
+}
+.workflow-item span {
+  flex: 1;
+  min-width: 0;
+}
+.workflow-sha,
+.workflow-list small {
+  font-family: monospace;
+}
+.workflow-setup {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.workflow-setup ol {
+  line-height: 1.6;
+  padding-left: 1.25rem;
+}
+.workflow-setup ol li {
+  margin-bottom: 0.6rem;
+}
+.workflow-impact button {
+  max-width: 100%;
+  white-space: normal;
+}

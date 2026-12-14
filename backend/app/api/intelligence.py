@@ -1,7 +1,7 @@
 import asyncio
 import time
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from backend.app.intelligence.detector import analyze_project
@@ -9,6 +9,8 @@ from backend.app.intelligence.github import (
     GitHubImportError,
     clone_public_repository,
 )
+from backend.app.intelligence.workflow_bundle import router_bundle
+from backend.app.intelligence.workflow_repository import scan_public_workflows
 from backend.app.uploads.storage import SESSION_SECONDS
 
 router = APIRouter(prefix="/intelligence", tags=["Project Intelligence"])
@@ -16,6 +18,41 @@ router = APIRouter(prefix="/intelligence", tags=["Project Intelligence"])
 
 class GitHubImportRequest(BaseModel):
     url: str = Field(min_length=1, max_length=300)
+
+
+class WorkflowScan(GitHubImportRequest):
+    previous: str | None = Field(default=None, pattern="^[a-f0-9]{40}$")
+
+
+@router.post("/workflow-impact")
+async def workflow_impact(request: Request, payload: WorkflowScan):
+    lock = request.app.state.workflow_scan_lock
+    if lock.locked():
+        raise HTTPException(429, "Another scan is running. Retry shortly.")
+    async with lock:
+        try:
+            return await asyncio.to_thread(
+                scan_public_workflows, payload.url, payload.previous
+            )
+        except GitHubImportError as error:
+            raise HTTPException(422, str(error)) from error
+        except (ValueError, OSError) as error:
+            raise HTTPException(
+                422, "Incomplete Git history. Keep all workflow checks enabled."
+            ) from error
+
+
+@router.post("/workflow-router")
+def workflow_router(policy: dict[str, list[str]]):
+    try:
+        archive = router_bundle(policy)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return Response(
+        archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="quantci-pages.zip"'},
+    )
 
 
 @router.get("/uploads/{upload_id}")

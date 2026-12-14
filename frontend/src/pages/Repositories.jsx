@@ -12,6 +12,7 @@ import ConfirmAction from "../components/ConfirmAction";
 import CollectionPanel from "../components/CollectionPanel";
 import RepositoryOptimize from "../components/RepositoryOptimize";
 import SourceEvidence from "../components/SourceEvidence";
+import WorkflowImpact from "../components/WorkflowImpact";
 import { requestJson } from "../lib/api";
 import "./repositories.css";
 
@@ -1414,6 +1415,15 @@ export default function Repositories({ model }) {
       ) : (
         <>
           <div className="repository-sections" key={detail.repository.id}>
+            {tab === "Overview" &&
+              detail.repository.status === "active" &&
+              detail.repository.github_metadata?.visibility === "public" &&
+              detail.repository.url && (
+                <WorkflowImpact
+                  key={detail.repository.url}
+                  url={detail.repository.url}
+                />
+              )}
             {["Overview", "Recommendations", "Readiness"].includes(tab) && (
               <SourceEvidence model={model} tab={tab} />
             )}
