@@ -29,7 +29,40 @@ def origin(value: str) -> str:
     return value.rstrip("/")
 
 
-def fetch(url: str, expected: int = 200, payload: dict | None = None) -> dict | str:
+def verify_browser_headers(headers):
+    required = {
+        "X-Frame-Options": "DENY",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    }
+    for name, value in required.items():
+        if headers.get(name, "").lower() != value.lower():
+            raise ValueError(f"Missing or unexpected workspace header: {name}")
+    directives = {
+        part.strip() for part in headers.get("Content-Security-Policy", "").split(";")
+    }
+    if (
+        not {
+            "script-src 'self'",
+            "frame-ancestors 'none'",
+            "object-src 'none'",
+            "base-uri 'none'",
+        }
+        <= directives
+    ):
+        raise ValueError(
+            "Workspace content security policy is missing required directives"
+        )
+    permissions = {
+        part.strip() for part in headers.get("Permissions-Policy", "").split(",")
+    }
+    if not {"camera=()", "microphone=()", "geolocation=()"} <= permissions:
+        raise ValueError("Workspace permissions policy is incomplete")
+
+
+def fetch(
+    url: str, expected: int = 200, payload: dict | None = None, *, workspace=False
+) -> dict | str:
     request = Request(
         url, headers={"Accept": "application/json", "Cache-Control": "no-cache"}
     )
@@ -45,6 +78,8 @@ def fetch(url: str, expected: int = 200, payload: dict | None = None) -> dict | 
             raise ValueError(
                 f"{urlsplit(url).path}: expected HTTP {expected}, got {response.status}"
             )
+        if workspace:
+            verify_browser_headers(response.headers)
         content = response.read(4_000_001)
         if len(content) > 4_000_000:
             raise ValueError("Deployment response exceeds verification limit")
@@ -82,7 +117,7 @@ def verify(frontend: str, api: str, revision: str | None) -> dict:
     if "unknown" in (manifest.get("revision"), health.get("revision")):
         raise ValueError("Deployment commit metadata is missing")
     for path in ("/app/repositories", "/app/projects", "/app/optimize"):
-        page = fetch(frontend + path)
+        page = fetch(frontend + path, workspace=True)
         if not isinstance(page, str) or '<div id="root">' not in page:
             raise ValueError(
                 "Workspace deep link is not serving the frontend application"
@@ -115,6 +150,7 @@ def verify(frontend: str, api: str, revision: str | None) -> dict:
         "database": "ready",
         "checks": [
             "deep links",
+            "workspace security headers",
             "API proxy",
             "authentication",
             "analytics route",

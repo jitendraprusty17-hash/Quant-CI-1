@@ -36,6 +36,12 @@ from backend.app.uploads.storage import UploadStore
 
 logger = logging.getLogger("quantci")
 
+BROWSER_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "font-src 'self' data:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; "
+    "frame-ancestors 'none'; frame-src 'none'; form-action 'self'"
+)
+
 
 async def cleanup_worker(store):
     while True:
@@ -149,6 +155,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = (
+            "camera=(), microphone=(), geolocation=()"
+        )
+        if configuration.environment == "production" or request.url.path not in {
+            "/docs",
+            "/docs/oauth2-redirect",
+            "/redoc",
+        }:
+            response.headers["Content-Security-Policy"] = BROWSER_POLICY
         response.headers["Cache-Control"] = "no-store"
 
         logger.info(
@@ -157,7 +173,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "event": "request_completed",
                     "request_id": request_id,
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": getattr(request.scope.get("route"), "path", "unmatched"),
                     "status": response.status_code,
                     "duration_ms": round(
                         (time.perf_counter() - started) * 1000,

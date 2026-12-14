@@ -54,7 +54,11 @@ After both services report a successful deployment, run **Verify public deployme
 python -m scripts.validation.smoke_deployment --frontend-url https://quant-ci-tawny.vercel.app --api-url https://quantci-api.onrender.com --expected-revision <FULL_COMMIT_SHA>
 ```
 
-The check compares frontend and API revisions, verifies production database readiness, opens application deep links, checks that repository analytics and workflow endpoints enforce authentication, and exercises stateless optimization. It does not create repositories, credentials, or persistent CI history. An old build, missing route, HTML response where JSON is expected, or mismatched revision fails the check. The script requires no third-party packages.
+The check compares frontend and API revisions, verifies production database readiness, opens application deep links, checks workspace security headers and authentication on repository routes, and exercises stateless optimization. It does not create repositories, credentials, or persistent CI history. Run it after both services finish deploying. A missing header fails verification even when the page loads.
+
+Keep the browser policies in `frontend/vercel.json` and `backend/app/main.py` aligned. The UI loads scripts and API requests from its own origin through the existing proxy. Embedded fonts and inline styles support the built interface. The workspace disallows framing, camera, microphone and geolocation. Recheck browser behavior before adding external assets or integrations.
+
+The image defaults to production mode. The deployment entry point uses application request logs with route templates, status, duration and request IDs. Uvicorn access logging is disabled to avoid recording OAuth callback query strings. Review hosting and proxy log settings independently.
 
 For a local production-image check with Docker running:
 
@@ -64,7 +68,7 @@ docker build --build-arg "QUANTCI_BUILD_REVISION=$revision" -t quantci-check .
 python -m scripts.validation.docker_smoke --image quantci-check --expected-revision $revision
 ```
 
-This creates and removes its own temporary PostgreSQL container, application container, and Docker network. It never connects to the production database. A local image includes uncommitted files; only a GitHub build represents the exact pushed commit.
+This creates and removes its own temporary PostgreSQL container, application container, and Docker network. After the restart check, it creates a disposable owner, makes a custom-format backup and verifies the owner and Alembic revision in a second database. It never connects to production. Verify actual provider backup recovery separately. A local image includes uncommitted files. Only a GitHub build represents the exact pushed commit.
 
 ## Troubleshooting and operations
 

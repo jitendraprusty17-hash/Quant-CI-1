@@ -8,6 +8,33 @@ from uuid import uuid4
 from scripts.validation.smoke_deployment import verify
 
 
+def verify_restore(docker, database):
+    def postgres(tool, *args):
+        return docker("exec", database, tool, "-U", "quantci", *args)
+
+    def query(name, sql):
+        return postgres("psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-d", name, "-c", sql)
+
+    marker = uuid4()
+    query(
+        "quantci",
+        "INSERT INTO live_owners (id, name, created_at) "
+        f"VALUES ('{marker}', 'Disposable restore check', now())",
+    )
+    revision = query("quantci", "SELECT version_num FROM alembic_version")
+    archive = "/tmp/quantci-check.dump"
+    postgres("pg_dump", "-Fc", "-f", archive, "quantci")
+    postgres("createdb", "restore_check")
+    postgres("pg_restore", "--exit-on-error", "-d", "restore_check", archive)
+    restored = query("restore_check", "SELECT version_num FROM alembic_version")
+    owner = query(
+        "restore_check", f"SELECT name FROM live_owners WHERE id = '{marker}'"
+    )
+    if not revision or revision != restored or owner != "Disposable restore check":
+        raise RuntimeError("Restored migration revision or test owner did not match")
+    print("Disposable PostgreSQL backup and restore passed.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Verify the production image against a disposable empty PostgreSQL database"
@@ -102,6 +129,7 @@ def main() -> None:
                 time.sleep(1)
         else:
             raise RuntimeError("Production restart did not become ready")
+        verify_restore(docker, database)
     except Exception:
         if application in created:
             print(docker("logs", application))

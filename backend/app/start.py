@@ -29,7 +29,14 @@ def main() -> None:
             "Startup failed. Check DATABASE_URL, database availability, migration permissions, and PORT. No server was started."
         )
         raise SystemExit(1) from None
-    uvicorn.run("backend.app.main:app", host="0.0.0.0", port=port, workers=1)
+    uvicorn.run(
+        "backend.app.main:app",
+        host="0.0.0.0",
+        port=port,
+        workers=1,
+        access_log=False,
+        server_header=False,
+    )
 
 
 if __name__ == "__main__":

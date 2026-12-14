@@ -1,9 +1,26 @@
+from unittest.mock import Mock
+
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from backend.app.core.config import Settings
 from backend.app.deployment import build_revision, database_is_ready, migrate
 from backend.app.main import create_app
+
+
+def test_deployment_uses_only_application_request_logs(monkeypatch):
+    from backend.app import start
+
+    run = Mock()
+    monkeypatch.setattr(start, "get_settings", Mock())
+    monkeypatch.setattr(start, "database_url", lambda: "configured")
+    monkeypatch.setattr(start, "create_postgres_engine", Mock())
+    monkeypatch.setattr(start, "migrate", Mock())
+    monkeypatch.setattr(start.uvicorn, "run", run)
+    monkeypatch.setenv("PORT", "10000")
+    start.main()
+    assert run.call_args.kwargs["access_log"] is False
+    assert run.call_args.kwargs["server_header"] is False
 
 
 def test_build_revision_uses_provider_commit(monkeypatch):
