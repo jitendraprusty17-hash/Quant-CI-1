@@ -1,6 +1,6 @@
 # QuantCI engineering harness
 
-Updated 11 December 2026. This is the current local runbook; older dated validation reports describe earlier revisions.
+Updated 14 December 2026. This is the current local runbook. Older dated validation reports describe earlier revisions.
 
 This repository applies the short navigation map, repository-owned knowledge, and executable feedback loop described in [OpenAI's harness engineering article](https://openai.com/index/harness-engineering/). It is not an OpenAI certification or a new runtime dependency.
 
@@ -35,6 +35,20 @@ Omit `--postgres` only when database tests are intentionally skipped. `--dry-run
 
 For browser checks, set `QUANTCI_TEST_URL` and run `npm run test:e2e` from `frontend`. Repository-writing tests require `QUANTCI_BROWSER_SESSION` from `scripts.validation.serve_continuous_preview`; keep these on that isolated API, not the persistent presentation workspace.
 Hosted checks in `tests/production` are deliberately separate. The existing Verify public deployment workflow compares actual frontend/backend revisions; do not hide mismatches or rewrite revision values to pass it.
+
+### Verify optimizer accuracy
+
+Run the following in a fresh PowerShell session with the local research database at `data/processed/history/quantci_history.sqlite3`. The commands select the read-only SQLite dataset for the historical routes and write the report under ignored local state.
+
+```powershell
+$env:DATABASE_URL = ''
+$env:QUANTCI_ENV = 'test'
+.\.venv\Scripts\python.exe -m scripts.validation.verify_results
+```
+
+The verifier checks 200 generated manual requests, six historical API selections and 423 held-out requests across 141 execution groups. The API receives only test IDs and training-derived estimates. Labels stay outside the request. The verifier compares ordered IDs, counts, duration and utilization with an independent rational-arithmetic implementation and checks the published failure counts. See [the measured recall](QUALITY_REVIEW.md#optimizer-replay-on-14-december-2026).
+
+For a connected repository, use **Shadow → Run review**. Only complete, matched executions support failure recall. The replay cannot establish live recall, optimality or elapsed CI time savings.
 
 ### Checkout acquisition benchmark
 

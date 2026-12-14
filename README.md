@@ -8,7 +8,6 @@
 [![Python](https://img.shields.io/badge/Python-3.14.10-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-Containerization-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![Qiskit](https://img.shields.io/badge/Qiskit-Quantum_Research-6929C4?style=for-the-badge&logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
@@ -37,7 +36,7 @@
 >
 > QuantCI is an actively developed engineering and research prototype.
 >
-> This documentation reflects the repository reviewed at commit `b21e189` on December 10, 2026.
+> Start with the [engineering runbook](docs/ENGINEERING_HARNESS.md) and [repository map](#repository-structure). Dated reports describe their original checkpoints.
 >
 > The current commit-intelligence safety gate requires full-suite execution when core impact is detected or remains unknown. Evidence-backed automatic test skipping is under development. Production deployment revision parity and net computational savings have not yet been established.
 
@@ -1193,7 +1192,7 @@ Database migrations are managed using Alembic.
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React, TypeScript |
+| Frontend | React, JavaScript, Vite |
 | Frontend build | Node.js, npm |
 | Backend | Python, FastAPI |
 | Database | PostgreSQL |
@@ -1213,57 +1212,19 @@ Database migrations are managed using Alembic.
 
 ## Repository Structure
 
-```text
-Quant-CI/
-│
-├── .github/
-│   └── workflows/
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── continuous/
-│   │   ├── core/
-│   │   ├── history/
-│   │   ├── intelligence/
-│   │   │   ├── commit_diff.py
-│   │   │   ├── semantic_diff.py
-│   │   │   ├── commit_semantics.py
-│   │   │   ├── change_classifier.py
-│   │   │   ├── core_discovery.py
-│   │   │   ├── module_graph.py
-│   │   │   ├── commit_dependency_graph.py
-│   │   │   └── transitive_impact.py
-│   │   └── main.py
-│   └── tests/
-│
-├── frontend/
-│
-├── integrations/
-│   ├── github-actions/
-│   │   └── quantci.yml
-│   └── quantci_ci/
-│       ├── client.py
-│       ├── code_scan.py
-│       └── core_impact.py
-│
-├── data/
-├── docs/
-├── models/
-├── research/
-├── results/
-├── scripts/
-├── src/
-├── tests/
-│
-├── Dockerfile
-├── render.yaml
-├── requirements-runtime.txt
-├── requirements.txt
-├── Start-QuantCI.ps1
-├── AGENTS.md
-└── README.md
-```
+| Task | Start here |
+|---|---|
+| Start the local workspace | [Engineering harness](docs/ENGINEERING_HARNESS.md), [Windows launcher](Start-QuantCI.ps1) |
+| Change a screen or API request | [React pages](frontend/src/pages), [hooks](frontend/src/hooks), [transport](frontend/src/lib) |
+| Trace a request | [FastAPI application](backend/app/main.py), [routes](backend/app/api), [schema migrations](backend/migrations) |
+| Check optimizer arithmetic | [Manual API](backend/app/api/optimization.py), [greedy selector](backend/app/history/optimizer.py), [independent replay](scripts/validation/verify_results.py) |
+| Investigate a CI recommendation | [Repository selection](backend/app/continuous/selection.py), [shadow evaluation](backend/app/continuous/analytics.py), [readiness](backend/app/continuous/statistics.py) |
+| Explain a full-suite decision | [CI client](integrations/quantci_ci/client.py), [checkout worker](integrations/quantci_ci/core_impact.py), [impact analysis](backend/app/intelligence) |
+| Run regression checks | [Backend](backend/tests), [frontend](frontend/src), [browser](frontend/e2e), [research](tests), [validation scripts](scripts/validation) |
+| Verify a release | [Deployment runbook](docs/DEPLOYMENT.md), [workflows](.github/workflows) |
+| Reproduce offline experiments | [Research guide](research/README.md), [experiment code](src), [published results](results) |
+
+Keep local credentials and runtime state in ignored paths. Preserve `.quantci/`, `.validation/`, `data/` and `docker-data/` when cleaning build artifacts. Git history retains earlier implementations.
 
 ---
 
@@ -1654,7 +1615,7 @@ python -m pytest tests/test_code_scan.py -v
 ### Backend Regression
 
 ```powershell
-python -m pytest backend/tests tests -q
+python -m scripts.validate_local --scope backend
 ```
 
 ### PostgreSQL Integration Validation
@@ -2124,7 +2085,7 @@ Implement the change and add relevant regression tests.
 ```powershell
 python -m ruff check backend src tests scripts/validation integrations
 
-python -m pytest backend/tests tests -q
+python -m scripts.validate_local --scope backend
 ```
 
 ### Contribution Guidelines

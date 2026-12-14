@@ -1,5 +1,7 @@
 # App validation
 
+This is a historical report. Use the [engineering harness](ENGINEERING_HARNESS.md) for current commands and the [accuracy review](QUALITY_REVIEW.md#optimizer-replay-on-14-december-2026) for the latest replay.
+
 Validated on December 1, 2026 from PowerShell in `E:\QuantCI`.
 
 ## Behavior

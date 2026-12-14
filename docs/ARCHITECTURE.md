@@ -2,7 +2,14 @@
 
 ## Architecture Overview
 
-QuantCI follows a modular, local-first research architecture.
+QuantCI separates repository decisions from offline experiments. The [repository map](../README.md#repository-structure) links to the entry points for each workflow.
+
+## Live CI decision path
+
+1. The [CI client](../integrations/quantci_ci/client.py) scans the checkout and validates commit-impact evidence before running pytest. Missing or uncertain evidence keeps the full-suite veto in place.
+2. The [selection service](../backend/app/continuous/selection.py) checks repository access, uses eligible past observations, reserves mandatory tests and ranks optional tests within the remaining budget.
+3. The client runs pytest and reports observations. A recommendation alone supplies no execution evidence.
+4. [Shadow analytics](../backend/app/continuous/analytics.py) matches a recommendation to its full-suite outcome. [Readiness](../backend/app/continuous/statistics.py) applies repository policy to eligible evidence. The UI shows missing evidence separately from missed failures.
 
 ## Application layout
 
@@ -29,7 +36,7 @@ The React/FastAPI application is separate from the research pipeline. FastAPI se
 
 The historical API accepts only candidates in the selected repository's training history. The published held-out evaluation is a research protocol: it includes observed held-out test groups, with a smoothed prior and training-median duration for unseen tests. Its failure counts describe that historical experiment, not predictions for a new repository.
 
-CSV previews are currently session-only. Persistent project CRUD and project-linked imports are not implemented. `backend/backups` is an archived snapshot, excluded from runtime and formatting checks.
+CSV previews are session-only. Earlier versions of the impact and dependency analyzers are available in Git history.
 
 ## Source review flow
 
@@ -123,6 +130,6 @@ The API uses PostgreSQL configured through `.env`. SQLite remains available to r
 
 ## Deployment
 
-The main application runs locally through FastAPI and React. Build with `npm run build` in `frontend`, then start `backend.app.main:app` with Uvicorn. See `APP_VALIDATION.md` for PowerShell commands.
+Follow the [engineering harness](ENGINEERING_HARNESS.md) to run the complete workspace locally and the [deployment guide](DEPLOYMENT.md) to verify a release.
 
 The legacy Streamlit research dashboard and research pipeline use the Python environment separately from the React workspace.

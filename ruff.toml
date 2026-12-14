@@ -1,3 +1,3 @@
-extend-exclude = ["backend/backups", ".tools", ".validation", ".temp", "docker-data"]
+extend-exclude = [".tools", ".validation", ".temp", "docker-data"]
 line-length = 88
 target-version = "py314"

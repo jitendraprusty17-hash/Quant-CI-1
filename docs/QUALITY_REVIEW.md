@@ -1,5 +1,19 @@
 # Application, accuracy, and code review
 
+## Optimizer replay on 14 December 2026
+
+The [independent replay](ENGINEERING_HARNESS.md#verify-optimizer-accuracy) matched all 629 API responses against the specified greedy selection rule across generated and historical cases. The two historical datasets contain 706,691 execution records. The held-out comparison uses 59 ActiveMQ and 82 HBase groups. Each budget replays the same groups, so the three rows share the same 73 failure observations.
+
+| Estimated time budget | ActiveMQ caught | HBase caught | Combined recall | Missed |
+|---|---:|---:|---:|---:|
+| 10% | 36/48 | 10/25 | 46/73 (63.0%) | 27 |
+| 25% | 44/48 | 14/25 | 58/73 (79.5%) | 15 |
+| 100% | 48/48 | 25/25 | 73/73 (100%) | 0 |
+
+At 25% of the estimated time, HBase missed 11 of 25 failures. Keep the conservative full-suite gate. These figures measure historical failure recall under a fixed ordering rule. They do not measure model calibration, real CI time saved or performance on a newly connected repository.
+
+## Historical review
+
 Local verification on December 1, 2026. The latest source-review and redesign changes remain uncommitted. Earlier database/dependency checks below are retained from the preceding verification pass.
 
 ## App tests
@@ -96,6 +110,6 @@ Persistent project registration, listing, deletion, and database-linked imports 
 - `frontend/playwright-report/index.html`: browser results and artifacts.
 - `.validation/landing-desktop.png`, `.validation/landing-mobile.png`: browser captures.
 - [App validation](APP_VALIDATION.md): PowerShell commands.
-- [Contribution guide](../CONTRIBUTING.md): layout and formatting conventions.
+- [Contribution guide](../README.md#contributing) covers the current workflow.
 
 Local reports under `.validation` and the Playwright output directory are ignored by Git.

@@ -152,7 +152,9 @@ def check_history_api(client, repository, expected):
     return reports
 
 
-def check_heldout(connection, repository, partitions, expected, median, published):
+def check_heldout(
+    client, connection, repository, partitions, expected, median, published
+):
     commits = partitions["test"]["commit_shas"]
     placeholders = ",".join("?" for _ in commits)
     groups = defaultdict(list)
@@ -172,15 +174,29 @@ def check_heldout(connection, repository, partitions, expected, median, publishe
             }
         )
     result = []
+    assert groups, f"No held-out groups for {repository}"
     for fraction in (0.1, 0.25, 1):
         caught = total = 0
-        for candidates in groups.values():
+        for (commit, run), candidates in groups.items():
             budget = (
                 math.fsum(item["estimated_duration"] for item in candidates) * fraction
             )
-            selected, duration = reference_selection(candidates, budget)
-            assert duration <= budget
-            selected = set(selected)
+            inputs = [
+                {
+                    key: item[key]
+                    for key in ("test_id", "risk_score", "estimated_duration")
+                }
+                for item in candidates
+            ]
+            response = client.post(
+                "/api/optimization/select",
+                json={"candidates": inputs, "budget_seconds": budget},
+            )
+            try:
+                actual = check_response(response, inputs, budget)
+            except AssertionError as error:
+                raise AssertionError((repository, commit, run, fraction)) from error
+            selected = set(actual["selected_tests"])
             total += sum(item["failed"] for item in candidates)
             caught += sum(
                 item["failed"] for item in candidates if item["test_id"] in selected
@@ -201,6 +217,8 @@ def check_heldout(connection, repository, partitions, expected, median, publishe
                 "repository": repository,
                 "budget_percent": fraction * 100,
                 "caught": caught,
+                "missed": total - caught,
+                "failure_recall": caught / total if total else None,
                 "total_failures": total,
                 "groups": len(groups),
             }
@@ -209,8 +227,10 @@ def check_heldout(connection, repository, partitions, expected, median, publishe
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError("Result verification requires Python assertions enabled")
     parser = argparse.ArgumentParser(
-        description="Independently verify optimizer API results and landing-page evidence"
+        description="Verify optimizer API selections against independent historical replay"
     )
     parser.add_argument(
         "--output", type=Path, default=ROOT / ".validation/accuracy-report.json"
@@ -248,9 +268,16 @@ def main():
                 )
                 report["heldout"].extend(
                     check_heldout(
-                        connection, repository, partitions, expected, median, published
+                        client,
+                        connection,
+                        repository,
+                        partitions,
+                        expected,
+                        median,
+                        published,
                     )
                 )
+        report["heldout_api_cases"] = sum(item["groups"] for item in report["heldout"])
         report["status"] = "passed"
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
