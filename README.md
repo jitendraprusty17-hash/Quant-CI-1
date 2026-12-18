@@ -1,7 +1,7 @@
 
 <div align="center">
 
-# QuantCI
+# QuantCI 
 
 ### Evidence-Driven CI Intelligence for Safer, More Efficient Software Delivery
 
