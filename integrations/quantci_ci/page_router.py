@@ -25,8 +25,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception as failure:
+    except Exception as failure:  # noqa: BLE001
         print(
-            f"::warning::QuantCI could not verify impact ({type(failure).__name__}). Run all managed workflows."
+            f"::warning::QuantCI could not verify impact "
+            f"({type(failure).__name__}). Run all managed workflows."
         )
         sys.exit(1)
